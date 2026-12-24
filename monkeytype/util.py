@@ -25,7 +25,6 @@ def get_func_in_module(module: str, qualname: str) -> Callable[..., Any]:
         NameLookupError if we can't find the named function
         InvalidTypeError if we the name isn't a function
     """
-    func = get_name_in_module(module, qualname)
     func = inspect.unwrap(func)
     if isinstance(func, types.MethodType):
         func = func.__func__
@@ -45,7 +44,7 @@ def get_func_in_module(module: str, qualname: str) -> Callable[..., Any]:
         raise InvalidTypeError(
             f"{module}.{qualname} is of type '{type(func)}', not function."
         )
-    return func  # type: ignore[no-any-return]
+    return func
 
 
 def get_name_in_module(
