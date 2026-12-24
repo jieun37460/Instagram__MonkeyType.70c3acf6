@@ -26,7 +26,7 @@ from libcst.codemod.visitors import AddImportsVisitor, GatherImportsVisitor, Imp
 from libcst.helpers import get_absolute_module_from_package_for_import
 
 
-class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
+class MoveImportsToTypeCheckingBlockVisitor():
     CONTEXT_KEY = "MoveImportsToTypeCheckingBlockVisitor"
 
     def __init__(
