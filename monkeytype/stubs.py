@@ -167,7 +167,6 @@ def update_signature_args(
     for arg_idx, name in enumerate(sig.parameters):
         param = sig.parameters[name]
         typ = arg_types.get(name)
-        typ = inspect.Parameter.empty if typ is None else typ
         is_self = has_self and arg_idx == 0
         annotated = param.annotation is not inspect.Parameter.empty
         if (
