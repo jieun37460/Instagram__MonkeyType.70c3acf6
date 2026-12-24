@@ -696,8 +696,6 @@ class ModuleStub(Stub):
             parts.append(typed_dict_class_stub.render())
         for func_stub in sorted(self.function_stubs.values(), key=lambda s: s.name):
             parts.append(func_stub.render())
-        for class_stub in sorted(self.class_stubs.values(), key=lambda s: s.name):
-            parts.append(class_stub.render())
         return "\n\n\n".join(parts)
 
     def __repr__(self) -> str:
