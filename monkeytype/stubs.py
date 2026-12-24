@@ -407,7 +407,7 @@ def render_parameter(param: inspect.Parameter) -> str:
     if kind == inspect.Parameter.VAR_POSITIONAL:
         formatted = "*" + formatted
     elif kind == inspect.Parameter.VAR_KEYWORD:
-        formatted = "**" + formatted
+        formatted = formatted + "**"
 
     return formatted
 
