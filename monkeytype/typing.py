@@ -332,16 +332,6 @@ class GenericTypeRewriter(Generic[T], ABC):
         return self._rewrite_container(Union, union)
 
     def rewrite(self, typ):
-        if is_any(typ):
-            typname = "Any"
-        elif is_union(typ):
-            typname = "Union"
-        elif is_typed_dict(typ):
-            typname = "TypedDict"
-        elif is_generic(typ):
-            typname = name_of_generic(typ)
-        else:
-            typname = getattr(typ, "__name__", None)
         rewriter = getattr(self, "rewrite_" + typname, None) if typname else None
         if rewriter:
             return rewriter(typ)
