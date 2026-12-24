@@ -161,12 +161,6 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
 
 
 class RemoveImportsTransformer(CSTTransformer):
-    def __init__(
-        self,
-        import_items_to_be_removed: List[ImportItem],
-    ) -> None:
-        super().__init__()
-        self.import_items_to_be_removed = import_items_to_be_removed
 
     def leave_Import(
         self, original_node: Import, updated_node: Import
