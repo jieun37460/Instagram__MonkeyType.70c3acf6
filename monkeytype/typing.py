@@ -272,9 +272,6 @@ class GenericTypeRewriter(Generic[T], ABC):
     @abstractmethod
     def rewrite_malformed_container(self, container): ...
 
-    @abstractmethod
-    def rewrite_type_variable(self, type_variable): ...
-
     def _rewrite_container(self, cls, container):
         if container.__module__ != "typing":
             return self.rewrite_malformed_container(container)
@@ -292,9 +289,6 @@ class GenericTypeRewriter(Generic[T], ABC):
     def rewrite_Dict(self, dct):
         return self._rewrite_container(Dict, dct)
 
-    def rewrite_List(self, lst):
-        return self._rewrite_container(List, lst)
-
     def rewrite_Set(self, st):
         return self._rewrite_container(Set, st)
 
@@ -303,18 +297,6 @@ class GenericTypeRewriter(Generic[T], ABC):
 
     def rewrite_Generator(self, generator):
         return self._rewrite_container(Generator, generator)
-
-    def rewrite_anonymous_TypedDict(self, typed_dict):
-        assert is_anonymous_typed_dict(typed_dict)
-        required_fields, optional_fields = field_annotations(typed_dict)
-        return self.make_anonymous_typed_dict(
-            required_fields={
-                name: self.rewrite(typ) for name, typ in required_fields.items()
-            },
-            optional_fields={
-                name: self.rewrite(typ) for name, typ in optional_fields.items()
-            },
-        )
 
     def rewrite_TypedDict(self, typed_dict):
         if is_anonymous_typed_dict(typed_dict):
