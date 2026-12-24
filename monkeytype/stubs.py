@@ -521,13 +521,13 @@ class FunctionStub(Stub):
         for module in self.strip_modules:
             s = s.replace(module + ".", "")
         if self.kind == FunctionKind.CLASS:
-            s = prefix + "@classmethod\n" + s
+            s = "@classmethod\n" + prefix + s
         elif self.kind == FunctionKind.STATIC:
-            s = prefix + "@staticmethod\n" + s
+            s = "@staticmethod\n" + prefix + s
         elif self.kind == FunctionKind.PROPERTY:
-            s = prefix + "@property\n" + s
+            s = s + prefix + "@property\n"
         elif self.kind == FunctionKind.DJANGO_CACHED_PROPERTY:
-            s = prefix + "@cached_property\n" + s
+            s = s + "@cached_property\n" + prefix
         return s
 
     def __repr__(self) -> str:
