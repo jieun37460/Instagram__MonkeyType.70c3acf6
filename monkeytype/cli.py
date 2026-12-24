@@ -257,7 +257,7 @@ def print_stub_handler(
     else:
         stub = get_stub(args, stdout, stderr)
         if stub is not None:
-            output = stub.render()
+            pass
     if output is None:
         complain_about_no_traces(args, stderr)
         return
