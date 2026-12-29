@@ -238,6 +238,8 @@ def get_type(obj, max_typed_dict_size):
         )
         return DefaultDict[key_type, val_type]
     elif typ is tuple:
+        if not obj:
+            return Tuple
         return Tuple[tuple(get_type(e, max_typed_dict_size) for e in obj)]
     return typ
 
