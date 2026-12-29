@@ -8,7 +8,6 @@ import collections
 import difflib
 import importlib
 import inspect
-import os
 import os.path
 import runpy
 import sys
@@ -48,11 +47,6 @@ def module_path(path: str) -> Tuple[str, Optional[str]]:
     parts = path.split(":", 1)
     module = parts.pop(0)
     qualname = parts[0] if parts else None
-    if os.sep in module:  # Smells like a path
-        raise argparse.ArgumentTypeError(
-            f"{module} does not look like a valid Python import path"
-        )
-
     return module, qualname
 
 
@@ -62,22 +56,6 @@ def module_path_with_qualname(path: str) -> Tuple[str, str]:
     if qualname is None:
         raise argparse.ArgumentTypeError("must be of the form <module>:<qualname>")
     return module, qualname
-
-
-def complain_about_no_traces(args: argparse.Namespace, stderr: IO[str]) -> None:
-    module, qualname = args.module_path
-    if qualname:
-        print(f"No traces found for specifier {module}:{qualname}", file=stderr)
-    # When there is no trace and a top level module's filename is passed, print
-    # a useful error message.
-    elif os.path.exists(module):
-        print(
-            f"No traces found for {module}; did you pass a filename instead of a module name? "
-            f"Maybe try just '{os.path.splitext(module)[0]}'.",
-            file=stderr,
-        )
-    else:
-        print(f"No traces found for module {module}", file=stderr)
 
 
 def get_monkeytype_config(path: str) -> Config:
@@ -208,7 +186,7 @@ def apply_stub_handler(
 ) -> None:
     stub = get_stub(args, stdout, stderr)
     if stub is None:
-        complain_about_no_traces(args, stderr)
+        print("No traces found", file=stderr)
         return
     module = args.module_path[0]
     mod = importlib.import_module(module)
@@ -259,8 +237,7 @@ def print_stub_handler(
         if stub is not None:
             output = stub.render()
     if output is None:
-        complain_about_no_traces(args, stderr)
-        return
+        output, file = "No traces found", stderr
     print(output, file=file)
 
 
