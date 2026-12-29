@@ -9,7 +9,7 @@ from monkeytype.config import Config, get_default_config
 from monkeytype.tracing import trace_calls
 
 
-def trace(config: Optional[Config] = None) -> ContextManager[None]:
+def trace(config: Optional[Config] = None) -> ContextManager:
     """Context manager to trace and log all calls.
 
     Simple wrapper around `monkeytype.tracing.trace_calls` that uses trace

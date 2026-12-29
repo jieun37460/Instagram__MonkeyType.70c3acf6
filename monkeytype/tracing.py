@@ -14,7 +14,11 @@ from typing import Any, Callable, Dict, Iterator, Optional, Union, cast
 
 import opcode
 
-from monkeytype.compat import cached_property
+try:
+    from django.utils.functional import cached_property  # type: ignore
+except ImportError:
+    cached_property = None
+
 from monkeytype.typing import get_type
 from monkeytype.util import get_func_fqname
 
@@ -26,7 +30,7 @@ class CallTrace:
 
     def __init__(
         self,
-        func: Callable[..., Any],
+        func: Callable,
         arg_types: Dict[str, type],
         return_type: Optional[type] = None,
         yield_type: Optional[type] = None,
@@ -97,7 +101,7 @@ class CallTraceLogger(metaclass=ABCMeta):
         pass
 
 
-def get_func_in_mro(obj: Any, code: CodeType) -> Optional[Callable[..., Any]]:
+def get_func_in_mro(obj: Any, code: CodeType) -> Optional[Callable]:
     """Attempt to find a function in a side-effect free way.
 
     This looks in obj's mro manually and does not invoke any descriptors.
@@ -110,17 +114,15 @@ def get_func_in_mro(obj: Any, code: CodeType) -> Optional[Callable[..., Any]]:
     if isinstance(val, (classmethod, staticmethod)):
         cand = val.__func__
     elif isinstance(val, property) and (val.fset is None) and (val.fdel is None):
-        cand = cast(Callable[..., Any], val.fget)
+        cand = cast(Callable, val.fget)
     elif cached_property and isinstance(val, cached_property):
-        cand = val.func
+        cand = cast(Callable, val.func)
     else:
-        cand = cast(Callable[..., Any], val)
+        cand = cast(Callable, val)
     return _has_code(cand, code)
 
 
-def _has_code(
-    func: Optional[Callable[..., Any]], code: CodeType
-) -> Optional[Callable[..., Any]]:
+def _has_code(func: Optional[Callable], code: CodeType) -> Optional[Callable]:
     while func is not None:
         func_code = getattr(func, "__code__", None)
         if func_code is code:
@@ -130,18 +132,7 @@ def _has_code(
     return None
 
 
-def get_previous_frames(frame: Optional[FrameType]) -> Iterator[FrameType]:
-    while frame is not None:
-        yield frame
-        frame = frame.f_back
-
-
-def get_locals_from_previous_frames(frame: FrameType) -> Iterator[Any]:
-    for previous_frame in get_previous_frames(frame):
-        yield from previous_frame.f_locals.values()
-
-
-def get_func(frame: FrameType) -> Optional[Callable[..., Any]]:
+def get_func(frame: FrameType) -> Optional[Callable]:
     """Return the function whose code object corresponds to the supplied stack frame."""
     code = frame.f_code
     if code.co_name is None:
@@ -212,11 +203,11 @@ class CallTracer:
         self.logger = logger
         self.traces: Dict[FrameType, CallTrace] = {}
         self.sample_rate = sample_rate
-        self.cache: Dict[CodeType, Optional[Callable[..., Any]]] = {}
+        self.cache: Dict[CodeType, Optional[Callable]] = {}
         self.should_trace = code_filter
         self.max_typed_dict_size = max_typed_dict_size
 
-    def _get_func(self, frame: FrameType) -> Optional[Callable[..., Any]]:
+    def _get_func(self, frame: FrameType) -> Optional[Callable]:
         code = frame.f_code
         if code not in self.cache:
             self.cache[code] = get_func(frame)
