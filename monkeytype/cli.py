@@ -4,16 +4,12 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 import argparse
-import collections
-import difflib
 import importlib
 import inspect
-import os
 import os.path
 import runpy
 import sys
-from pathlib import Path
-from typing import IO, TYPE_CHECKING, List, Optional, Tuple
+from typing import IO, List, Optional
 
 from libcst import Module, parse_module
 from libcst.codemod import CodemodContext
@@ -31,24 +27,16 @@ from monkeytype.stubs import (
     Stub,
     build_module_stubs_from_traces,
 )
-from monkeytype.tracing import CallTrace
-from monkeytype.type_checking_imports_transformer import (
-    MoveImportsToTypeCheckingBlockVisitor,
-)
 from monkeytype.typing import NoOpRewriter
 from monkeytype.util import get_name_in_module
 
-if TYPE_CHECKING:
-    # This is not present in Python 3.6.1, so not safe for runtime import
-    from typing import NoReturn  # noqa
 
-
-def module_path(path: str) -> Tuple[str, Optional[str]]:
+def module_path(path: str) -> (str, Optional[str]):
     """Parse <module>[:<qualname>] into its constituent parts."""
     parts = path.split(":", 1)
     module = parts.pop(0)
     qualname = parts[0] if parts else None
-    if os.sep in module:  # Smells like a path
+    if os.path.sep in module:  # Smells like a path
         raise argparse.ArgumentTypeError(
             f"{module} does not look like a valid Python import path"
         )
@@ -56,7 +44,7 @@ def module_path(path: str) -> Tuple[str, Optional[str]]:
     return module, qualname
 
 
-def module_path_with_qualname(path: str) -> Tuple[str, str]:
+def module_path_with_qualname(path: str) -> (str, str):
     """Require that path be of the form <module>:<qualname>."""
     module, qualname = module_path(path)
     if qualname is None:
@@ -64,7 +52,7 @@ def module_path_with_qualname(path: str) -> Tuple[str, str]:
     return module, qualname
 
 
-def complain_about_no_traces(args: argparse.Namespace, stderr: IO[str]) -> None:
+def complain_about_no_traces(args: argparse.Namespace, stderr: IO) -> None:
     module, qualname = args.module_path
     if qualname:
         print(f"No traces found for specifier {module}:{qualname}", file=stderr)
@@ -100,16 +88,7 @@ def get_monkeytype_config(path: str) -> Config:
     return config  # type: ignore[no-any-return]
 
 
-def display_sample_count(traces: List[CallTrace], stderr: IO[str]) -> None:
-    """Print to stderr the number of traces each stub is based on."""
-    sample_counter = collections.Counter([t.funcname for t in traces])
-    for name, count in sample_counter.items():
-        print(f"Annotation for {name} based on {count} call trace(s).", file=stderr)
-
-
-def get_stub(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
-) -> Optional[Stub]:
+def get_stub(args: argparse.Namespace, stdout: IO, stderr: IO) -> Optional[Stub]:
     module, qualname = args.module_path
     thunks = args.config.trace_store().filter(module, qualname, args.limit)
     traces = []
@@ -131,14 +110,7 @@ def get_stub(
     rewriter = args.config.type_rewriter()
     if args.disable_type_rewriting:
         rewriter = NoOpRewriter()
-    stubs = build_module_stubs_from_traces(
-        traces,
-        args.config.max_typed_dict_size(),
-        existing_annotation_strategy=args.existing_annotation_strategy,
-        rewriter=rewriter,
-    )
-    if args.sample_count:
-        display_sample_count(traces, stderr)
+    stubs = build_module_stubs_from_traces(traces, args.include_unparsable_defaults, rewriter)
     return stubs.get(module, None)
 
 
@@ -204,7 +176,7 @@ def apply_stub_using_libcst(
 
 
 def apply_stub_handler(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
+    args: argparse.Namespace, stdout: IO, stderr: IO
 ) -> None:
     stub = get_stub(args, stdout, stderr)
     if stub is None:
@@ -226,7 +198,7 @@ def apply_stub_handler(
 
 
 def get_diff(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
+    args: argparse.Namespace, stdout: IO, stderr: IO
 ) -> Optional[str]:
     args.existing_annotation_strategy = ExistingAnnotationStrategy.REPLICATE
     stub = get_stub(args, stdout, stderr)
@@ -249,7 +221,7 @@ def get_diff(
 
 
 def print_stub_handler(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
+    args: argparse.Namespace, stdout: IO, stderr: IO
 ) -> None:
     output, file = None, stdout
     if args.diff:
@@ -265,7 +237,7 @@ def print_stub_handler(
 
 
 def list_modules_handler(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
+    args: argparse.Namespace, stdout: IO, stderr: IO
 ) -> None:
     output, file = None, stdout
     modules = args.config.trace_store().list_modules()
@@ -273,7 +245,7 @@ def list_modules_handler(
     print(output, file=file)
 
 
-def run_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> None:
+def run_handler(args: argparse.Namespace, stdout: IO, stderr: IO) -> None:
     # remove initial `monkeytype run`
     old_argv = sys.argv.copy()
     try:
@@ -293,7 +265,7 @@ def update_args_from_config(args: argparse.Namespace) -> None:
         args.limit = args.config.query_limit()
 
 
-def main(argv: List[str], stdout: IO[str], stderr: IO[str]) -> int:
+def main(argv: List[str], stdout: IO, stderr: IO) -> int:
     parser = argparse.ArgumentParser(
         description="Generate and apply stub files from collected type information.",
     )
@@ -367,29 +339,7 @@ we want to generate stubs.  For example, 'foo.bar' will generate stubs for
 anything in the module 'foo.bar', while 'foo.bar:Baz' will only generate stubs
 for methods attached to the class 'Baz' in module 'foo.bar'. See
 https://www.python.org/dev/peps/pep-3155/ for a detailed description of the
-qualname format.""",
-    )
-    apply_parser.add_argument(
-        "--sample-count",
-        action="store_true",
-        default=False,
-        help="Print to stderr the numbers of traces stubs are based on",
-    )
-    apply_parser.add_argument(
-        "--ignore-existing-annotations",
-        action="store_const",
-        dest="existing_annotation_strategy",
-        default=ExistingAnnotationStrategy.REPLICATE,
-        const=ExistingAnnotationStrategy.IGNORE,
-        help="Ignore existing annotations when applying stubs from traces.",
-    )
-    apply_parser.add_argument(
-        "--pep_563",
-        action="store_true",
-        default=False,
-        help="""Add the "from __future__ import annotation" import at the top
-and keep the newly imported modules inside the "if TYPE_CHECKING" block.""",
-    )
+qualname format.""")
     apply_parser.set_defaults(handler=apply_stub_handler)
 
     stub_parser = subparsers.add_parser(
@@ -404,37 +354,7 @@ we want to generate stubs.  For example, 'foo.bar' will generate stubs for
 anything in the module 'foo.bar', while 'foo.bar:Baz' will only generate stubs
 for methods attached to the class 'Baz' in module 'foo.bar'. See
 https://www.python.org/dev/peps/pep-3155/ for a detailed description of the
-qualname format.""",
-    )
-    stub_parser.add_argument(
-        "--sample-count",
-        action="store_true",
-        default=False,
-        help="Print to stderr the numbers of traces stubs are based on",
-    )
-    group = stub_parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--ignore-existing-annotations",
-        action="store_const",
-        dest="existing_annotation_strategy",
-        default=ExistingAnnotationStrategy.REPLICATE,
-        const=ExistingAnnotationStrategy.IGNORE,
-        help="Ignore existing annotations and generate stubs only from traces.",
-    )
-    group.add_argument(
-        "--omit-existing-annotations",
-        action="store_const",
-        dest="existing_annotation_strategy",
-        default=ExistingAnnotationStrategy.REPLICATE,
-        const=ExistingAnnotationStrategy.OMIT,
-        help="Omit from stub any existing annotations in source. Implied by --apply.",
-    )
-    stub_parser.add_argument(
-        "--diff",
-        action="store_true",
-        default=False,
-        help="Compare stubs generated with and without considering existing annotations.",
-    )
+qualname format.""")
     stub_parser.set_defaults(handler=print_stub_handler)
 
     list_modules_parser = subparsers.add_parser(
